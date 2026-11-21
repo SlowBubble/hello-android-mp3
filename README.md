@@ -1,3 +1,16 @@
+# m10c
+- Below the x button in the home page, I want to add a right arrow button, that when pushed will move all the files in the current folder into the next folder and then also navigate to the next folder (similar to what the current button below x is doing when pressed)
+✅ DONE - Added right arrow (→) button below X button:
+  - Layout now has 3 rows:
+    - Row 1: [✕] [Folder] [Hidden]
+    - Row 2: [→] [Switch] [Sort]
+  - Moves all MP3 files from current folder to next folder WITH non-hidden tracks
+  - Skips folders that have only hidden tracks (just like Switch button)
+  - Navigates to the target folder after moving
+  - Shows status toast with count of moved/failed files
+  - Requires at least 2 folders to work
+  - Green-tinted button to distinguish from X (red)
+
 # m10b
 - When cylcing thru folders, let's skip folders that says "No MP3 files found".
 - The button that displays the file name, you can strip out the prefix if it starts with "Pod "

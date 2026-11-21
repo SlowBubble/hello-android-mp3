@@ -157,6 +157,7 @@ fun SongListScreen(
     onFolderButtonClick: (() -> Unit)? = null,
     onSwitchButtonClick: (() -> Unit)? = null,
     onRemoveCurrentFolderClick: (() -> Unit)? = null,
+    onMoveToNextFolderClick: (() -> Unit)? = null,
     onSongsDeleted: ((List<Song>) -> Unit)? = null,
     folderDisplayName: String = "Switch",
     isShowingAllFolders: Boolean = false,
@@ -321,7 +322,7 @@ fun SongListScreen(
                         }
                     }
                 } else {
-                    // Home page: two rows of buttons at the top
+                    // Home page: three rows of buttons at the top
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -376,13 +377,25 @@ fun SongListScreen(
                             }
                         }
 
-                        // Row 2: Switch | Sort
+                        // Row 2: Move to Next | Switch | Sort
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Button(
+                                onClick = { onMoveToNextFolderClick?.invoke() },
+                                modifier = Modifier
+                                    .size(48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF4CAF50).copy(alpha = 0.3f)
+                                ),
+                                enabled = onMoveToNextFolderClick != null,
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("→", fontSize = 20.sp, color = Color.White)
+                            }
                             Button(
                                 onClick = { onSwitchButtonClick?.invoke() },
                                 modifier = Modifier

@@ -363,6 +363,124 @@ fun NavigationHost(
     }
 
     /**
+     * M10c: Move all files from current folder to next folder, then navigate to next folder
+     * Skip folders with no non-hidden tracks when finding the target folder.
+     */
+    fun moveFilesToNextFolderAndNavigate() {
+        val storageManager = com.example.myapp.data.StorageManager(context)
+        val history = storageManager.getFolderHistory()
+
+        // Need at least 2 folders to move files between them
+        if (history.size < 2) {
+            Toast.makeText(context, "Need at least 2 folders to move files", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val currentIdx = storageManager.getCurrentFolderIndex()
+        val currentFolderUriStr = history[currentIdx]
+
+        try {
+            // Get all MP3 files in the current folder
+            val scanner = SongScanner(context)
+            val currentSongs = scanner.scanFolderForMp3s(currentFolderUriStr)
+
+            if (currentSongs.isEmpty()) {
+                Toast.makeText(context, "No files to move", Toast.LENGTH_SHORT).show()
+                switchToNextFolder()
+                return
+            }
+
+            // Find the next folder with non-hidden tracks (or any folder if all are empty)
+            val hiddenTracks = storageManager.getHiddenTracks().toSet()
+            var targetIdx = currentIdx
+            var foundTarget = false
+            var checkedCount = 0
+            val foldersToCheck = history.size - 1
+
+            while (!foundTarget && checkedCount < foldersToCheck) {
+                targetIdx = (targetIdx + 1) % history.size
+                checkedCount++
+                
+                try {
+                    val targetSongs = scanner.scanFolderForMp3s(history[targetIdx])
+                    // Check if this folder has any non-hidden tracks
+                    val hasVisibleTracks = targetSongs.any { song -> !hiddenTracks.contains(song.title) }
+                    
+                    if (hasVisibleTracks || checkedCount == foldersToCheck) {
+                        // Found a folder with visible tracks, or this is the last option
+                        foundTarget = true
+                    }
+                } catch (e: Exception) {
+                    Log.e("MainActivity", "Error checking target folder at index $targetIdx", e)
+                    // If we can't check this folder, keep trying
+                }
+            }
+
+            val targetFolderUriStr = history[targetIdx]
+            
+            // Parse the folder URIs
+            val currentFolderTreeUri = android.net.Uri.parse(currentFolderUriStr)
+            val targetFolderTreeUri = android.net.Uri.parse(targetFolderUriStr)
+            
+            // Get the document IDs for the folders
+            val currentFolderDocId = android.provider.DocumentsContract.getTreeDocumentId(currentFolderTreeUri)
+            val targetFolderDocId = android.provider.DocumentsContract.getTreeDocumentId(targetFolderTreeUri)
+            
+            // Build the document URIs for the folders (needed for moveDocument)
+            val currentFolderDocUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                currentFolderTreeUri, 
+                currentFolderDocId
+            )
+            val targetFolderDocUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                targetFolderTreeUri, 
+                targetFolderDocId
+            )
+
+            // Move each file to the target folder
+            var movedCount = 0
+            var failedCount = 0
+
+            currentSongs.forEach { song ->
+                try {
+                    // Use DocumentsContract.moveDocument to move the file
+                    val movedUri = android.provider.DocumentsContract.moveDocument(
+                        context.contentResolver,
+                        song.uri,                  // Document to move
+                        currentFolderDocUri,       // Source parent folder
+                        targetFolderDocUri         // Target parent folder
+                    )
+
+                    if (movedUri != null) {
+                        movedCount++
+                        Log.d("MainActivity", "Moved file: ${song.title} to target folder")
+                    } else {
+                        failedCount++
+                        Log.e("MainActivity", "Failed to move file (null result): ${song.title}")
+                    }
+                } catch (e: Exception) {
+                    failedCount++
+                    Log.e("MainActivity", "Error moving file: ${song.title}", e)
+                }
+            }
+
+            // Show result toast
+            val message = if (failedCount > 0) {
+                "Moved $movedCount file(s), $failedCount failed"
+            } else {
+                "Moved $movedCount file(s) to next folder"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+            // Navigate to the target folder (skipping empty folders like switchToNextFolder does)
+            switchToNextFolder()
+
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Error in moveFilesToNextFolderAndNavigate", e)
+            Toast.makeText(context, "Error moving files: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
      * M9b: When the final track of a folder ends, automatically switch to the next folder
      * M10b: Skip folders with no non-hidden MP3s when advancing.
      * and play the first track from that folder. If there's only one folder or no more folders,
@@ -454,6 +572,7 @@ fun NavigationHost(
                     },
                     onSwitchButtonClick = { switchToNextFolder() },
                     onRemoveCurrentFolderClick = { removeCurrentFolderAndCycle() },
+                    onMoveToNextFolderClick = { moveFilesToNextFolderAndNavigate() },
                     onSongsDeleted = { deletedSongs ->
                         playerViewModel.removeSongs(deletedSongs)
                     },
@@ -559,6 +678,7 @@ fun NavigationHost(
                         },
                         onSwitchButtonClick = { switchToNextFolder() },
                         onRemoveCurrentFolderClick = { removeCurrentFolderAndCycle() },
+                        onMoveToNextFolderClick = { moveFilesToNextFolderAndNavigate() },
                         onSongsDeleted = { deletedSongs ->
                             playerViewModel.removeSongs(deletedSongs)
                         },
@@ -567,6 +687,7 @@ fun NavigationHost(
                         isHiddenOverlay = overlay == com.example.myapp.viewmodel.PlayerOverlay.HIDDEN,
                         onShowHome = { playerViewModel.showHomeOverlay() },
                         onShowHidden = { playerViewModel.showHiddenOverlay() },
+                        playerViewModel = playerViewModel,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = 56.dp)
