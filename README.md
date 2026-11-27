@@ -1,3 +1,11 @@
+# ✅ m10d - DONE
+- Removed hidden tracks entirely
+  - All tracks are deleted when they finish playing, regardless of bookmark status
+  - Renamed "Hidden" button to "Bookmarks" button (shows bookmarked titles as reference list)
+  - Removed all logic that deals with hidden tracks
+  - Simplified track deletion: X button always deletes files immediately
+  - Removed restore functionality from bookmarks overlay
+
 # m10c
 - Below the x button in the home page, I want to add a right arrow button, that when pushed will move all the files in the current folder into the next folder and then also navigate to the next folder (similar to what the current button below x is doing when pressed)
 ✅ DONE - Added right arrow (→) button below X button:

@@ -169,12 +169,12 @@ fun PlayerScreen(
         
         if (nextSong == null) {
             Log.d("PlayerScreen", "moveToNextTrack: No more tracks in queue, checking for next folder")
-            // Save progress and optionally hide the current track before switching folders
+            // Save progress and optionally delete the current track before switching folders
             saveProgressForSong(previousSong)
             if (hideCurrent) {
-                // M9f Refactor: Use ViewModel method which updates both hidden list and songs list
-                playerViewModel.hideTrack(previousSong, storageManager)
+                // M10d: Delete the track directly
                 playerViewModel.deleteSong(previousSong, storageManager)
+                playerViewModel.signalTracksDeleted()
             }
             onQueueEnded()
             return
@@ -191,9 +191,9 @@ fun PlayerScreen(
         saveProgressForSong(previousSong)
 
         if (hideCurrent) {
-            // M9f Refactor: Use ViewModel method which updates both hidden list and songs list
-            playerViewModel.hideTrack(previousSong, storageManager)
+            // M10d: Delete the track directly
             playerViewModel.deleteSong(previousSong, storageManager)
+            playerViewModel.signalTracksDeleted()
         }
 
         // Advance the active song before the service switch so any stale delayed saves
@@ -216,17 +216,10 @@ fun PlayerScreen(
                 Log.d("PlayerScreen", "Track ended: ${song.title}")
                 saveProgress()
                 
-                // If bookmarked, only hide (preserve file); otherwise hide and delete
-                if (isBookmarked) {
-                    Log.d("PlayerScreen", "Track is bookmarked, hiding only (not deleting)")
-                    playerViewModel.hideTrack(song, storageManager)
-                } else {
-                    Log.d("PlayerScreen", "Track is not bookmarked, hiding and deleting")
-                    playerViewModel.hideTrack(song, storageManager)
-                    playerViewModel.deleteSong(song, storageManager)
-                    // M9f: Signal SongListScreen to refresh its hidden tracks
-                    playerViewModel.signalTracksDeleted()
-                }
+                // M10d: Always delete the track when it finishes, regardless of bookmark status
+                Log.d("PlayerScreen", "Deleting track: ${song.title}")
+                playerViewModel.deleteSong(song, storageManager)
+                playerViewModel.signalTracksDeleted()
 
                 val nextSong = getNextTrackInSortOrder()
                 if (nextSong != null) {
@@ -330,14 +323,6 @@ fun PlayerScreen(
 
                 if (alreadyLoaded && alreadyPlaying) {
                     // Navigated back to the same song that is actively playing — do nothing
-                    return@LaunchedEffect
-                }
-
-                // M9f Refactor: Check if this track is in the hidden list (deleted) — skip if so
-                val hiddenTracks = playerViewModel.hiddenTracks.value
-                if (hiddenTracks.contains(song.title)) {
-                    Log.d("PlayerScreen", "Skipping deleted/hidden track: ${song.title}")
-                    onQueueEnded()
                     return@LaunchedEffect
                 }
 

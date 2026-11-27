@@ -6,11 +6,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Manages persistence of track session data across app sessions.
+ * M10d: Manages persistence of track session data across app sessions.
  * Handles saving/loading of:
  * - Current playback position
  * - Listening statistics (play count, first listened, last played, total time)
- * - Hidden/completed tracks
  * - Playback rate preference
  */
 class SessionStorageManager(context: Context) {
@@ -24,7 +23,6 @@ class SessionStorageManager(context: Context) {
     
     companion object {
         private const val LAST_ACTIVE_TRACK_KEY = "last_active_track"
-        private const val HIDDEN_TRACKS_KEY = "hidden_tracks"
         private const val SORT_PREFERENCE_KEY = "sort_preference"
         private const val GLOBAL_PLAYBACK_RATE_KEY = "global_playback_rate"
         private const val TRACK_SESSION_PREFIX = "track_session_"
@@ -67,49 +65,6 @@ class SessionStorageManager(context: Context) {
      */
     fun getLastActiveTrack(): Long {
         return prefs.getLong(LAST_ACTIVE_TRACK_KEY, -1L)
-    }
-    
-    /**
-     * Mark a track as hidden
-     */
-    fun hideTrack(trackId: Long) {
-        val hiddenTracks = getHiddenTracks().toMutableSet()
-        hiddenTracks.add(trackId)
-        saveHiddenTracks(hiddenTracks)
-    }
-    
-    /**
-     * Unhide a track
-     */
-    fun unhideTrack(trackId: Long) {
-        val hiddenTracks = getHiddenTracks().toMutableSet()
-        hiddenTracks.remove(trackId)
-        saveHiddenTracks(hiddenTracks)
-    }
-    
-    /**
-     * Get all hidden track IDs
-     */
-    fun getHiddenTracks(): Set<Long> {
-        val json = prefs.getString(HIDDEN_TRACKS_KEY, "[]") ?: "[]"
-        return try {
-            Json.decodeFromString<List<Long>>(json).toSet()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptySet()
-        }
-    }
-    
-    /**
-     * Save the set of hidden tracks
-     */
-    private fun saveHiddenTracks(trackIds: Set<Long>) {
-        try {
-            val json = Json.encodeToString(trackIds.toList())
-            prefs.edit().putString(HIDDEN_TRACKS_KEY, json).apply()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
     
     /**

@@ -161,9 +161,9 @@ fun SongListScreen(
     onSongsDeleted: ((List<Song>) -> Unit)? = null,
     folderDisplayName: String = "Switch",
     isShowingAllFolders: Boolean = false,
-    isHiddenOverlay: Boolean? = null,
+    isBookmarksOverlay: Boolean? = null,
     onShowHome: (() -> Unit)? = null,
-    onShowHidden: (() -> Unit)? = null,
+    onShowBookmarks: (() -> Unit)? = null,
     playerViewModel: com.example.myapp.viewmodel.PlayerViewModel? = null,
     modifier: Modifier = Modifier
 ) {
@@ -176,56 +176,26 @@ fun SongListScreen(
     var randomSortSeed by remember {
         mutableLongStateOf(storageManager.getRandomSortSeed())
     }
-    var localShowHidden by remember { mutableStateOf(false) }
-    val showHidden = isHiddenOverlay ?: localShowHidden
+    var localShowBookmarks by remember { mutableStateOf(false) }
+    val showBookmarks = isBookmarksOverlay ?: localShowBookmarks
     var visibleCount by remember { mutableIntStateOf(30) }
-    var hiddenTracksRefresh by remember { mutableIntStateOf(0) }
 
-    // M9f Refactor: Observe playerViewModel.hiddenTracks instead of calling storageManager.getHiddenTracks()
-    // This ensures we stay in sync with the ViewModel's computed hiddenTracks
-    val viewModelHiddenTracks = playerViewModel?.hiddenTracks?.collectAsState()?.value ?: emptySet()
-    
-    // M9f: Observe tracksDeletedSignal from PlayerViewModel to refresh hidden tracks when auto-completion hides tracks
-    LaunchedEffect(playerViewModel) {
-        playerViewModel?.tracksDeletedSignal?.collect { signal ->
-            hiddenTracksRefresh++
-            Log.d("SongListScreen", "M9f: Received tracksDeletedSignal=$signal, incremented hiddenTracksRefresh to $hiddenTracksRefresh")
-        }
+    var bookmarkedTitles by remember(showBookmarks, songs) {
+        mutableStateOf(storageManager.getBookmarkedTitles())
     }
 
-    val hiddenTracks = remember(showHidden, songs, hiddenTracksRefresh, viewModelHiddenTracks) {
-        // M9f Refactor: Use ViewModel's hiddenTracks if available, otherwise fall back to storage
-        if (playerViewModel != null) {
-            viewModelHiddenTracks
-        } else {
-            storageManager.getHiddenTracks().toSet()
-        }
-    }
-    var bookmarkedTitles by remember(showHidden, songs) {
-        mutableStateOf(if (showHidden) storageManager.getBookmarkedTitles() else emptyList())
-    }
-
-    val visibleQueue = remember(songs, sortMode, hiddenTracks, currentSongId, randomSortSeed) {
+    // M10d: Simplified - no more hidden tracks filtering
+    val visibleQueue = remember(songs, sortMode, currentSongId, randomSortSeed) {
         QueueUtils.buildVisibleQueue(
             songs = songs,
             sortMode = sortMode,
-            hiddenTrackKeys = hiddenTracks.toList(),
             currentSongId = currentSongId,
             randomSortSeed = randomSortSeed
         )
     }
 
-    val hiddenQueue = remember(songs, sortMode, hiddenTracks, randomSortSeed) {
-        QueueUtils.buildHiddenQueue(
-            songs = songs,
-            sortMode = sortMode,
-            hiddenTrackKeys = hiddenTracks.toList(),
-            randomSortSeed = randomSortSeed
-        )
-    }
-
-    val sortedAndFiltered = if (showHidden) hiddenQueue else visibleQueue
-    val pinnedSongId = currentSongId ?: if (showHidden) null else sortedAndFiltered.firstOrNull()?.id
+    val sortedAndFiltered = visibleQueue
+    val pinnedSongId = currentSongId ?: sortedAndFiltered.firstOrNull()?.id
 
     // M4e: Auto-reset tracks that are within 25 seconds of the end
     val visibleSongs = remember(sortedAndFiltered, visibleCount) {
@@ -257,10 +227,10 @@ fun SongListScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Controls - different for home and hidden pages (as regular items, non-sticky)
+            // Controls - different for home and bookmarks pages (as regular items, non-sticky)
             item {
-                if (showHidden) {
-                    // Hidden page: Home on row 1, Delete All on row 2
+                if (showBookmarks) {
+                    // Bookmarks page: Just show Home button
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -276,7 +246,7 @@ fun SongListScreen(
                                     if (onShowHome != null) {
                                         onShowHome()
                                     } else {
-                                        localShowHidden = false
+                                        localShowBookmarks = false
                                     }
                                 },
                                 modifier = Modifier
@@ -288,33 +258,6 @@ fun SongListScreen(
                             ) {
                                 Text(
                                     "Home",
-                                    fontSize = 14.sp,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    val deleted = storageManager.deleteHiddenTracks(songs)
-                                    onSongsDeleted?.invoke(deleted)
-                                    hiddenTracksRefresh++
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                )
-                            ) {
-                                Text(
-                                    "Delete All",
                                     fontSize = 14.sp,
                                     color = Color.White
                                 )
@@ -360,10 +303,10 @@ fun SongListScreen(
                             }
                             Button(
                                 onClick = {
-                                    if (onShowHidden != null) {
-                                        onShowHidden()
+                                    if (onShowBookmarks != null) {
+                                        onShowBookmarks()
                                     } else {
-                                        localShowHidden = true
+                                        localShowBookmarks = true
                                     }
                                 },
                                 modifier = Modifier
@@ -373,7 +316,7 @@ fun SongListScreen(
                                     containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
                                 )
                             ) {
-                                Text("Hidden", fontSize = 14.sp, color = Color.White)
+                                Text("Bookmarks", fontSize = 14.sp, color = Color.White)
                             }
                         }
 
@@ -440,7 +383,7 @@ fun SongListScreen(
             if (sortedAndFiltered.isEmpty()) {
                 item {
                     Text(
-                        if (showHidden) "No hidden tracks" else "No MP3 files found",
+                        "No MP3 files found",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White.copy(alpha = 0.8f)
                     )
@@ -515,7 +458,7 @@ fun SongListScreen(
                                 song = song,
                                 isActive = song.id == pinnedSongId,
                                 progress = storageManager.getTrackProgress(song),
-                                isHidden = storageManager.isTrackHidden(song),
+                                isHidden = false,
                                 onSongClick = {
                                     val isCurrentTrack = song.id == pinnedSongId
 
@@ -529,9 +472,7 @@ fun SongListScreen(
                                                 append("clickedSongId=${song.id}\n")
                                                 append("clickedSongUri=${song.uri}\n")
                                                 append("isCurrentTrack=$isCurrentTrack\n")
-                                                append("showHidden=$showHidden\n")
                                                 append("visibleItems=${visibleQueue.size}\n")
-                                                append("hiddenItems=${hiddenQueue.size}\n")
                                             }
                                             Log.e("SongListScreen", "Pinned-track click failed\n$debugInfo", t)
                                             Toast.makeText(
@@ -542,42 +483,17 @@ fun SongListScreen(
                                         }
                                     } else {
                                         // Normal song click logic
-                                        // M4e: Auto-unhide if playing from hidden page
-                                        if (showHidden && playerViewModel != null) {
-                                            playerViewModel.showTrack(song, storageManager)
-                                            hiddenTracksRefresh++
-                                        }
                                         onSongClick(song)
                                     }
                                 },
-                                onHideClick = {
-                                    if (playerViewModel != null) {
-                                        playerViewModel.hideTrack(song, storageManager)
-                                    } else {
-                                        storageManager.hideTrack(song)
-                                    }
-                                    hiddenTracksRefresh++
-                                },
-                                onRestoreClick = {
-                                    if (playerViewModel != null) {
-                                        playerViewModel.showTrack(song, storageManager)
-                                    } else {
-                                        storageManager.unhideTrack(song)
-                                    }
-                                    hiddenTracksRefresh++
-                                },
                                 onDeleteClick = {
                                     if (playerViewModel != null) {
-                                        playerViewModel.hideTrack(song, storageManager)
                                         playerViewModel.deleteSong(song, storageManager)
                                     } else {
-                                        storageManager.hideTrack(song)
                                         storageManager.deleteSong(song)
                                     }
                                     onSongsDeleted?.invoke(listOf(song))
-                                    hiddenTracksRefresh++
                                 },
-                                showingHidden = showHidden,
                                 maxDuration = maxDurationMs
                             )
                         }
@@ -609,7 +525,7 @@ fun SongListScreen(
                 }
             }
 
-            if (showHidden) {
+            if (showBookmarks) {
                 item {
                     Column(
                         modifier = Modifier
@@ -671,10 +587,7 @@ fun SongListItemComposable(
     progress: com.example.myapp.data.TrackProgress?,
     isHidden: Boolean,
     onSongClick: () -> Unit,
-    onHideClick: () -> Unit,
-    onRestoreClick: () -> Unit,
     onDeleteClick: (() -> Unit)? = null,
-    showingHidden: Boolean = false,
     maxDuration: Long = 1L
 ) {
     Row(
@@ -766,65 +679,21 @@ fun SongListItemComposable(
             }
         }
 
-        // Buttons - different behavior on hidden vs home page
-        if (showingHidden) {
-            // Hidden page: show both restore and delete buttons
-            Row(
-                modifier = Modifier
-                    .width(108.dp)
-                    .height(50.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Restore button
-                Button(
-                    onClick = onRestoreClick,
-                    modifier = Modifier
-                        .size(50.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4ade80).copy(alpha = 0.2f)
-                    ),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text(
-                        "↺",
-                        fontSize = 20.sp,
-                        color = Color.White
-                    )
-                }
-                // Delete button
-                Button(
-                    onClick = { onDeleteClick?.invoke() },
-                    modifier = Modifier
-                        .size(50.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFF4444).copy(alpha = 0.3f)
-                    ),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Text(
-                        "✕",
-                        fontSize = 20.sp,
-                        color = Color.White
-                    )
-                }
-            }
-        } else {
-            // Home page: show delete button
-            Button(
-                onClick = { onDeleteClick?.invoke() },
-                modifier = Modifier
-                    .size(50.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFF4444).copy(alpha = 0.3f)
-                ),
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Text(
-                    "✕",
-                    fontSize = 20.sp,
-                    color = Color.White
-                )
-            }
+        // M10d: Only show delete button
+        Button(
+            onClick = { onDeleteClick?.invoke() },
+            modifier = Modifier
+                .size(50.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFF4444).copy(alpha = 0.3f)
+            ),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(
+                "✕",
+                fontSize = 20.sp,
+                color = Color.White
+            )
         }
     }
 }

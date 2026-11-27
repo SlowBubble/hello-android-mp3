@@ -35,15 +35,6 @@ class StorageManager(private val context: Context) {
 
     private fun songKey(song: Song): String = song.id.toString()
 
-    private fun matchesHiddenValue(song: Song, value: String): Boolean {
-        val trimmed = value.trim()
-        if (trimmed.isEmpty()) return false
-
-        // Hidden tracks use their URI as the canonical identity. Keep accepting legacy
-        // numeric IDs so tracks hidden by older app versions remain hidden.
-        return QueueUtils.matchesSongIdentity(song, trimmed)
-    }
-
     private fun saveTrackProgressByKey(trackKey: String, progress: TrackProgress) {
         try {
             val json = json.encodeToString(progress)
@@ -75,69 +66,7 @@ class StorageManager(private val context: Context) {
             ?.takeIf { it.trackId == null || it.trackId == song.id }
     }
 
-    // ============== Hidden Tracks ==============
-    fun hideTrack(song: Song) {
-        val canonicalKey = song.uri.toString()
-        val hidden = getHiddenTracks().toMutableList()
-        if (!hidden.contains(canonicalKey)) {
-            hidden.add(canonicalKey)
-        }
-        saveHiddenTracks(hidden)
-    }
-
-    fun unhideTrack(song: Song) {
-        val hidden = getHiddenTracks().filterNot { matchesHiddenValue(song, it) }
-        saveHiddenTracks(hidden)
-    }
-
-    fun deleteSong(song: Song) {
-        deleteTrack(song.title, song.uri)
-        unhideTrack(song)
-    }
-
-    fun deleteHiddenTracks(songs: List<Song>): List<Song> {
-        val hiddenKeys = getHiddenTracks()
-        if (hiddenKeys.isEmpty()) return emptyList()
-
-        val songsToDelete = songs.filter { song ->
-            hiddenKeys.any { hiddenKey -> QueueUtils.matchesSongIdentity(song, hiddenKey) }
-        }
-
-        songsToDelete.forEach { song ->
-            deleteTrack(song.title, song.uri)
-        }
-
-        saveHiddenTracks(emptyList())
-        return songsToDelete
-    }
-
-    fun clearHiddenTracks() {
-        saveHiddenTracks(emptyList())
-    }
-
-    fun isTrackHidden(song: Song): Boolean {
-        return getHiddenTracks().any { matchesHiddenValue(song, it) }
-    }
-
-    fun getHiddenTracks(): List<String> {
-        return try {
-            val json = prefs.getString(KEY_HIDDEN_TRACKS, "[]") ?: "[]"
-            Json.decodeFromString<List<String>>(json)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
-        }
-    }
-
-    private fun saveHiddenTracks(tracks: List<String>) {
-        try {
-            val json = json.encodeToString(tracks.map { it.trim() }.filter { it.isNotEmpty() }.distinct())
-            prefs.edit().putString(KEY_HIDDEN_TRACKS, json).apply()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
+    // ============== Bookmarks ==============
     fun getBookmarkedTitles(): List<String> {
         return try {
             val stored = prefs.getString(KEY_BOOKMARK_TITLES, "[]") ?: "[]"
@@ -170,6 +99,11 @@ class StorageManager(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    // ============== File Deletion ==============
+    fun deleteSong(song: Song) {
+        deleteTrack(song.title, song.uri)
     }
 
     // ============== Last Active Track ==============
@@ -325,23 +259,22 @@ class StorageManager(private val context: Context) {
     }
 
     /**
-     * M10b: Check if a folder has any non-hidden MP3 files.
+     * M10d: Check if a folder has any MP3 files.
      * Helper for computing visible folder indices.
      */
     private fun folderHasVisibleSongs(folderUri: String): Boolean {
         return try {
             val scanner = SongScanner(context)
             val songs = scanner.scanFolderForMp3s(folderUri)
-            val hiddenTracks = getHiddenTracks().toSet()
-            songs.any { song -> !hiddenTracks.contains(song.title) }
+            songs.isNotEmpty()
         } catch (e: Exception) {
             false
         }
     }
 
     /**
-     * M10b: Get the current folder display name with index prefix.
-     * Index only counts folders with non-hidden MP3 files.
+     * M10d: Get the current folder display name with index prefix.
+     * Index only counts folders with MP3 files.
      */
     fun getCurrentFolderDisplayName(): String {
         val history = getFolderHistory()

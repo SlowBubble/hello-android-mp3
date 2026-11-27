@@ -24,40 +24,9 @@ object QueueUtils {
             song.uri.toString() == trimmed
     }
 
-    fun isSongHidden(song: Song, hiddenTrackKeys: Iterable<String>): Boolean {
-        val hiddenValues = hiddenTrackKeys
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toSet()
-        if (hiddenValues.isEmpty()) return false
-        return hiddenValues.any { matchesSongIdentity(song, it) }
-    }
-
-    fun buildHiddenQueue(
-        songs: List<Song>,
-        sortMode: Int,
-        hiddenTrackKeys: Iterable<String> = emptyList(),
-        randomSortSeed: Long = 0L
-    ): List<Song> {
-        if (songs.isEmpty()) return emptyList()
-
-        val effectiveSortMode = SortMode.values()[sortMode.coerceIn(0, SortMode.values().size - 1)]
-
-        val sorted = when (effectiveSortMode) {
-            SortMode.SHORTEST -> songs.sortedBy { effectiveDuration(it) }
-            SortMode.LONGEST -> songs.sortedByDescending { effectiveDuration(it) }
-            SortMode.NEWEST -> songs.sortedByDescending { it.dateModified }
-            SortMode.OLDEST -> songs.sortedBy { it.dateModified }
-            SortMode.RANDOM -> randomSorted(songs, randomSortSeed)
-        }
-
-        return sorted.filter { isSongHidden(it, hiddenTrackKeys) }
-    }
-
     fun buildVisibleQueue(
         songs: List<Song>,
         sortMode: Int,
-        hiddenTrackKeys: Iterable<String> = emptyList(),
         currentSongId: Long? = null,
         randomSortSeed: Long = 0L
     ): List<Song> {
@@ -73,14 +42,14 @@ object QueueUtils {
             SortMode.RANDOM -> randomSorted(songs, randomSortSeed)
         }
 
-        val visible = sorted.filterNot { isSongHidden(it, hiddenTrackKeys) }
-        if (currentSongId == null) return visible
+        // M10d: No hidden track filtering needed
+        if (currentSongId == null) return sorted
 
-        val pinned = visible.firstOrNull { it.id == currentSongId }
+        val pinned = sorted.firstOrNull { it.id == currentSongId }
         return if (pinned != null) {
-            listOf(pinned) + visible.filter { it.id != currentSongId }
+            listOf(pinned) + sorted.filter { it.id != currentSongId }
         } else {
-            visible
+            sorted
         }
     }
 

@@ -14,6 +14,5 @@ data class TrackSession(
     val lastPlayed: Long? = null, // timestamp in milliseconds
     val totalListeningTime: Long = 0L, // in milliseconds
     val playbackRate: Float = 1.0f,
-    val isHidden: Boolean = false,
     val lastSavedTime: Long = System.currentTimeMillis()
 )

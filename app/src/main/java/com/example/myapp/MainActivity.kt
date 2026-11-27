@@ -204,9 +204,8 @@ fun NavigationHost(
 
         val currentIdx = storageManager.getCurrentFolderIndex()
         val scanner = SongScanner(context)
-        val hiddenTracks = storageManager.getHiddenTracks().toSet()
 
-        // Walk forward through every other folder, skipping any with no non-hidden MP3s.
+        // M10d: Walk forward through every other folder, skipping any with no MP3s.
         val foldersToCheck = history.size - 1
         var nextIdx = currentIdx
         var foundSongs: List<Song> = emptyList()
@@ -215,9 +214,7 @@ fun NavigationHost(
             nextIdx = (nextIdx + 1) % history.size
             checkedCount++
             try {
-                val allSongs = scanner.scanFolderForMp3s(history[nextIdx])
-                // Filter out hidden tracks to check if there are any visible songs
-                foundSongs = allSongs.filter { song -> !hiddenTracks.contains(song.title) }
+                foundSongs = scanner.scanFolderForMp3s(history[nextIdx])
             } catch (e: Exception) {
                 Log.e("MainActivity", "Switch folder error at index $nextIdx", e)
                 // Keep cycling — a folder that errors out is treated like an empty one.
@@ -226,9 +223,7 @@ fun NavigationHost(
 
         if (foundSongs.isNotEmpty()) {
             storageManager.setCurrentFolderIndex(nextIdx)
-            // Set all songs (not just visible ones) so hidden tracks are still available
-            val allSongs = scanner.scanFolderForMp3s(history[nextIdx])
-            playerViewModel.setSongs(allSongs)
+            playerViewModel.setSongs(foundSongs)
             // Show overlay instead of clearing the song, so playback continues
             playerViewModel.showFolderSwitchOverlay()
         } else {
@@ -266,9 +261,8 @@ fun NavigationHost(
 
         val currentIdx = storageManager.getCurrentFolderIndex()
         val scanner = SongScanner(context)
-        val hiddenTracks = storageManager.getHiddenTracks().toSet()
 
-        // Walk forward through folders, skipping any with no non-hidden MP3s
+        // M10d: Walk forward through folders, skipping any with no MP3s
         val foldersToCheck = history.size - 1
         var nextIdx = currentIdx
         var foundSongs: List<Song> = emptyList()
@@ -277,9 +271,7 @@ fun NavigationHost(
             nextIdx = (nextIdx + 1) % history.size
             checkedCount++
             try {
-                val allSongs = scanner.scanFolderForMp3s(history[nextIdx])
-                // Filter out hidden tracks to check if there are any visible songs
-                foundSongs = allSongs.filter { song -> !hiddenTracks.contains(song.title) }
+                foundSongs = scanner.scanFolderForMp3s(history[nextIdx])
             } catch (e: Exception) {
                 Log.e("MainActivity", "Switch folder from player error at index $nextIdx", e)
             }
@@ -289,12 +281,10 @@ fun NavigationHost(
             // Switch to the next folder
             val nextFolderUri = history[nextIdx]
             storageManager.setCurrentFolderIndex(nextIdx)
-            // Set all songs (not just visible ones) so hidden tracks are still available
-            val allSongs = scanner.scanFolderForMp3s(nextFolderUri)
-            playerViewModel.setSongs(allSongs)
+            playerViewModel.setSongs(foundSongs)
             
-            // Try to resume the last active track from this folder, otherwise play first visible track
-            val resumeSong = storageManager.getFolderLastTrackSong(nextFolderUri, allSongs) ?: foundSongs.first()
+            // Try to resume the last active track from this folder, otherwise play first track
+            val resumeSong = storageManager.getFolderLastTrackSong(nextFolderUri, foundSongs) ?: foundSongs.first()
             playerViewModel.selectSong(resumeSong, playing = true)
             
             Log.d("MainActivity", "Switched to folder at index $nextIdx, playing: ${resumeSong.title}")
@@ -324,20 +314,17 @@ fun NavigationHost(
             return
         }
 
-        // After removal, cycle to the next available folder with non-hidden songs
+        // M10d: After removal, cycle to the next available folder with songs
         val scanner = SongScanner(context)
-        val hiddenTracks = storageManager.getHiddenTracks().toSet()
         val newIdx = storageManager.getCurrentFolderIndex()
         var foundSongs: List<Song> = emptyList()
         var checkedCount = 0
         var nextIdx = newIdx
 
-        // Try to find a folder with non-hidden songs, checking up to the number of remaining folders
+        // M10d: Try to find a folder with songs, checking up to the number of remaining folders
         while (foundSongs.isEmpty() && checkedCount < updatedHistory.size) {
             try {
-                val allSongs = scanner.scanFolderForMp3s(updatedHistory[nextIdx])
-                // Filter out hidden tracks to check if there are any visible songs
-                foundSongs = allSongs.filter { song -> !hiddenTracks.contains(song.title) }
+                foundSongs = scanner.scanFolderForMp3s(updatedHistory[nextIdx])
             } catch (e: Exception) {
                 Log.e("MainActivity", "Remove folder scan error at index $nextIdx", e)
             }
@@ -351,14 +338,12 @@ fun NavigationHost(
 
         if (foundSongs.isNotEmpty()) {
             storageManager.setCurrentFolderIndex(nextIdx)
-            // Set all songs (not just visible ones) so hidden tracks are still available
-            val allSongs = scanner.scanFolderForMp3s(updatedHistory[nextIdx])
-            playerViewModel.setSongs(allSongs)
+            playerViewModel.setSongs(foundSongs)
             // Show overlay instead of clearing the song, so playback continues
             playerViewModel.showFolderSwitchOverlay()
             Toast.makeText(context, "Removed folder, switched to next", Toast.LENGTH_SHORT).show()
         } else {
-            // No folders with visible songs found
+            // No folders with songs found
         }
     }
 
@@ -390,8 +375,7 @@ fun NavigationHost(
                 return
             }
 
-            // Find the next folder with non-hidden tracks (or any folder if all are empty)
-            val hiddenTracks = storageManager.getHiddenTracks().toSet()
+            // M10d: Find the next folder with tracks (or any folder if all are empty)
             var targetIdx = currentIdx
             var foundTarget = false
             var checkedCount = 0
@@ -403,11 +387,11 @@ fun NavigationHost(
                 
                 try {
                     val targetSongs = scanner.scanFolderForMp3s(history[targetIdx])
-                    // Check if this folder has any non-hidden tracks
-                    val hasVisibleTracks = targetSongs.any { song -> !hiddenTracks.contains(song.title) }
+                    // M10d: Check if this folder has any tracks
+                    val hasTracks = targetSongs.isNotEmpty()
                     
-                    if (hasVisibleTracks || checkedCount == foldersToCheck) {
-                        // Found a folder with visible tracks, or this is the last option
+                    if (hasTracks || checkedCount == foldersToCheck) {
+                        // Found a folder with tracks, or this is the last option
                         foundTarget = true
                     }
                 } catch (e: Exception) {
@@ -499,7 +483,6 @@ fun NavigationHost(
         // Try to find the next folder with non-hidden songs
         val currentIdx = storageManager.getCurrentFolderIndex()
         val scanner = SongScanner(context)
-        val hiddenTracks = storageManager.getHiddenTracks().toSet()
         var foundSongs: List<Song> = emptyList()
         var nextIdx = currentIdx
         var checkedCount = 0
@@ -510,8 +493,8 @@ fun NavigationHost(
             checkedCount++
             try {
                 val allSongs = scanner.scanFolderForMp3s(history[nextIdx])
-                // Filter out hidden tracks to check if there are any visible songs
-                foundSongs = allSongs.filter { song -> !hiddenTracks.contains(song.title) }
+                // M10d: Check if there are any songs
+                foundSongs = allSongs
             } catch (e: Exception) {
                 Log.e("MainActivity", "Auto-advance folder scan error at index $nextIdx", e)
             }
@@ -520,17 +503,15 @@ fun NavigationHost(
         if (foundSongs.isNotEmpty()) {
             // Switch to the next folder
             storageManager.setCurrentFolderIndex(nextIdx)
-            // Set all songs (not just visible ones) so hidden tracks are still available
-            val allSongs = scanner.scanFolderForMp3s(history[nextIdx])
-            playerViewModel.setSongs(allSongs)
+            playerViewModel.setSongs(foundSongs)
             
-            // Auto-play the first visible track from the new folder
+            // Auto-play the first track from the new folder
             val firstSong = foundSongs.first()
             playerViewModel.selectSong(firstSong, playing = true)
             Log.d("MainActivity", "Auto-advanced to next folder, playing: ${firstSong.title}")
         } else {
-            // No more folders with visible songs, go back to song list
-            Log.d("MainActivity", "No more folders with visible songs, returning to song list")
+            // No more folders with songs, go back to song list
+            Log.d("MainActivity", "No more folders with songs, returning to song list")
             navController.popBackStack()
         }
     }
@@ -585,14 +566,12 @@ fun NavigationHost(
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
             val storageManager = remember { com.example.myapp.data.StorageManager(context) }
-            val hiddenTracks = storageManager.getHiddenTracks()
             val currentSongIndex = songs.indexOfFirst { it.uri == currentSong?.uri }
 
             PlayerScreen(
                 song = currentSong!!,
                 isPlaying = isPlaying,
                 songs = songs,
-                hiddenTracks = hiddenTracks,
                 currentSongIndex = currentSongIndex,
                 playerViewModel = playerViewModel,
                 onPlayPause = { service ->
@@ -684,9 +663,9 @@ fun NavigationHost(
                         },
                         folderDisplayName = folderDisplayName,
                         isShowingAllFolders = isShowingAllFolders,
-                        isHiddenOverlay = overlay == com.example.myapp.viewmodel.PlayerOverlay.HIDDEN,
+                        isBookmarksOverlay = overlay == com.example.myapp.viewmodel.PlayerOverlay.BOOKMARKS,
                         onShowHome = { playerViewModel.showHomeOverlay() },
-                        onShowHidden = { playerViewModel.showHiddenOverlay() },
+                        onShowBookmarks = { playerViewModel.showBookmarksOverlay() },
                         playerViewModel = playerViewModel,
                         modifier = Modifier
                             .fillMaxSize()

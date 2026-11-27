@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 enum class PlayerOverlay {
     NONE,
     HOME,
-    HIDDEN,
+    BOOKMARKS,
     FOLDER_SWITCH
 }
 
@@ -25,10 +25,6 @@ class PlayerViewModel : ViewModel() {
 
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     val songs: StateFlow<List<Song>> = _songs.asStateFlow()
-
-    // M9f Refactor: hiddenTracks now managed by ViewModel
-    private val _hiddenTracks = MutableStateFlow<Set<String>>(emptySet())
-    val hiddenTracks: StateFlow<Set<String>> = _hiddenTracks.asStateFlow()
 
     // M9f Refactor: sortMode and randomSeed managed by ViewModel for visible queue computation
     private val _sortMode = MutableStateFlow(0)
@@ -47,19 +43,17 @@ class PlayerViewModel : ViewModel() {
     private val _currentSongId = MutableStateFlow<Long?>(null)
     val currentSongId: StateFlow<Long?> = _currentSongId.asStateFlow()
 
-    // M9f Refactor: Computed visible songs list derived from songs, hiddenTracks, sortMode, and randomSeed
-    // This is the single source of truth for the playable queue
+    // M10d: Computed visible songs list derived from songs, sortMode, randomSeed, and currentSongId
+    // No hidden tracks filtering needed anymore
     val visibleSongs: StateFlow<List<Song>> = combine(
         _songs,
-        _hiddenTracks,
         _sortMode,
         _randomSortSeed,
         _currentSongId
-    ) { songs, hidden, sortMode, seed, currentSongId ->
+    ) { songs, sortMode, seed, currentSongId ->
         QueueUtils.buildVisibleQueue(
             songs = songs,
             sortMode = sortMode,
-            hiddenTrackKeys = hidden,
             currentSongId = currentSongId,
             randomSortSeed = seed
         )
@@ -114,8 +108,8 @@ class PlayerViewModel : ViewModel() {
         _overlay.value = PlayerOverlay.HOME
     }
 
-    fun showHiddenOverlay() {
-        _overlay.value = PlayerOverlay.HIDDEN
+    fun showBookmarksOverlay() {
+        _overlay.value = PlayerOverlay.BOOKMARKS
     }
 
     fun showFolderSwitchOverlay() {
@@ -154,32 +148,12 @@ class PlayerViewModel : ViewModel() {
         _randomEnabled.value = !_randomEnabled.value
     }
 
-    // M9f Refactor: hideTrack removes a track from the visible queue by adding it to hiddenTracks
-    // and removing it from the songs list, then persists the change
-    fun hideTrack(song: Song, storageManager: com.example.myapp.data.StorageManager) {
-        // Add to hidden tracks (triggers visibleSongs recomputation)
-        _hiddenTracks.value = _hiddenTracks.value + song.title
-        
-        // Remove from songs list
+    // M10d: deleteSong persists deletion to storage
+    fun deleteSong(song: Song, storageManager: com.example.myapp.data.StorageManager) {
+        // Remove from songs list immediately
         _songs.value = _songs.value.filterNot { it.matches(song) }
         
-        // Persist to storage asynchronously
-        viewModelScope.launch {
-            storageManager.hideTrack(song)
-        }
-    }
-
-    // M9f Refactor: showTrack removes a track from the hidden list (unhides it)
-    fun showTrack(song: Song, storageManager: com.example.myapp.data.StorageManager) {
-        _hiddenTracks.value = _hiddenTracks.value - song.title
-        
-        viewModelScope.launch {
-            storageManager.unhideTrack(song)
-        }
-    }
-
-    // M9f Refactor: deleteSong persists deletion to storage
-    fun deleteSong(song: Song, storageManager: com.example.myapp.data.StorageManager) {
+        // Persist deletion to storage asynchronously
         viewModelScope.launch {
             storageManager.deleteSong(song)
         }
