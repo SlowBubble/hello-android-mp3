@@ -85,6 +85,10 @@ fun PlayerScreen(
     // M10a: Collect randomEnabled from ViewModel (persistent state)
     val randomEnabled by playerViewModel.randomEnabled.collectAsState()
     
+    var isBookmarked by remember(song.displayTitle) {
+        mutableStateOf(storageManager.getBookmarkedTitles().contains(song.displayTitle))
+    }
+    
     // Collect lastLoadedSongUri from ViewModel to track across navigation
     val lastLoadedSongUri by playerViewModel.lastLoadedSongUri.collectAsState()
     val currentVmSong by playerViewModel.currentSong.collectAsState()
@@ -424,7 +428,7 @@ fun PlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar with home and hide buttons
+            // Top bar with bookmark and home and hide buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -432,7 +436,55 @@ fun PlayerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Home button spanning the width
+                Button(
+                    onClick = {
+                        if (isBookmarked) {
+                            storageManager.removeBookmarkedTitle(song.displayTitle)
+                        } else {
+                            storageManager.addBookmarkedTitle(song.displayTitle)
+                        }
+                        isBookmarked = !isBookmarked
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isBookmarked) {
+                            Color(0xFFFF4444).copy(alpha = 0.2f)
+                        } else {
+                            Color.White.copy(alpha = 0.08f)
+                        }
+                    ),
+                    contentPadding = PaddingValues(0.dp),
+                    modifier = Modifier
+                        .size(72.dp)
+                        .semantics {
+                            contentDescription = if (isBookmarked) {
+                                "Remove bookmark"
+                            } else {
+                                "Bookmark title"
+                            }
+                        }
+                ) {
+                    if (isBookmarked) {
+                        Text("🔖", fontSize = 24.sp, color = Color.White)
+                    } else {
+                        Canvas(modifier = Modifier.size(24.dp)) {
+                            val bookmark = Path().apply {
+                                moveTo(size.width * 0.25f, size.height * 0.12f)
+                                lineTo(size.width * 0.75f, size.height * 0.12f)
+                                lineTo(size.width * 0.75f, size.height * 0.9f)
+                                lineTo(size.width * 0.5f, size.height * 0.72f)
+                                lineTo(size.width * 0.25f, size.height * 0.9f)
+                                close()
+                            }
+                            drawPath(
+                                path = bookmark,
+                                color = Color.White.copy(alpha = 0.75f),
+                                style = Stroke(width = 1.8.dp.toPx())
+                            )
+                        }
+                    }
+                }
+
+                // Home button spanning the width between bookmark and X buttons
                 Button(
                     onClick = {
                         Log.d("PlayerScreen", "Top home button clicked")
