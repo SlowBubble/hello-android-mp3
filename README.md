@@ -1,3 +1,10 @@
+# m10f
+- m10e accidentally remove the bookmark button in the player page (I only want the bookmark button to be removed from the homepage)
+
+# m10e
+- Let's remove the bookmark page entirely and bookmark button and just list the bookmarked titles below the tracks in the home page
+- move the sort button up to the first row where the bookmark button use to be
+
 # ✅ m10d - DONE
 - Removed hidden tracks entirely
   - All tracks are deleted when they finish playing, regardless of bookmark status

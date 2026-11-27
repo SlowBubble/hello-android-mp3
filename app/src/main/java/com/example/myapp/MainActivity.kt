@@ -663,9 +663,6 @@ fun NavigationHost(
                         },
                         folderDisplayName = folderDisplayName,
                         isShowingAllFolders = isShowingAllFolders,
-                        isBookmarksOverlay = overlay == com.example.myapp.viewmodel.PlayerOverlay.BOOKMARKS,
-                        onShowHome = { playerViewModel.showHomeOverlay() },
-                        onShowBookmarks = { playerViewModel.showBookmarksOverlay() },
                         playerViewModel = playerViewModel,
                         modifier = Modifier
                             .fillMaxSize()

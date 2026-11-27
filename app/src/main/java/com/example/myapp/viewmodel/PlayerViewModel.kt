@@ -17,7 +17,6 @@ import kotlinx.coroutines.launch
 enum class PlayerOverlay {
     NONE,
     HOME,
-    BOOKMARKS,
     FOLDER_SWITCH
 }
 
@@ -106,10 +105,6 @@ class PlayerViewModel : ViewModel() {
 
     fun showHomeOverlay() {
         _overlay.value = PlayerOverlay.HOME
-    }
-
-    fun showBookmarksOverlay() {
-        _overlay.value = PlayerOverlay.BOOKMARKS
     }
 
     fun showFolderSwitchOverlay() {

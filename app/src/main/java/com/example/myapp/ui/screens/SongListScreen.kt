@@ -161,9 +161,6 @@ fun SongListScreen(
     onSongsDeleted: ((List<Song>) -> Unit)? = null,
     folderDisplayName: String = "Switch",
     isShowingAllFolders: Boolean = false,
-    isBookmarksOverlay: Boolean? = null,
-    onShowHome: (() -> Unit)? = null,
-    onShowBookmarks: (() -> Unit)? = null,
     playerViewModel: com.example.myapp.viewmodel.PlayerViewModel? = null,
     modifier: Modifier = Modifier
 ) {
@@ -176,13 +173,7 @@ fun SongListScreen(
     var randomSortSeed by remember {
         mutableLongStateOf(storageManager.getRandomSortSeed())
     }
-    var localShowBookmarks by remember { mutableStateOf(false) }
-    val showBookmarks = isBookmarksOverlay ?: localShowBookmarks
     var visibleCount by remember { mutableIntStateOf(30) }
-
-    var bookmarkedTitles by remember(showBookmarks, songs) {
-        mutableStateOf(storageManager.getBookmarkedTitles())
-    }
 
     // M10d: Simplified - no more hidden tracks filtering
     val visibleQueue = remember(songs, sortMode, currentSongId, randomSortSeed) {
@@ -227,152 +218,98 @@ fun SongListScreen(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Controls - different for home and bookmarks pages (as regular items, non-sticky)
+            // Controls - home page buttons (as regular items, non-sticky)
             item {
-                if (showBookmarks) {
-                    // Bookmarks page: Just show Home button
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                // Home page: two rows of buttons at the top
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Row 1: Remove Folder | Folder | Sort
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
+                        Button(
+                            onClick = { onRemoveCurrentFolderClick?.invoke() },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .size(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFF4444).copy(alpha = 0.2f)
+                            ),
+                            enabled = onRemoveCurrentFolderClick != null,
+                            contentPadding = PaddingValues(0.dp)
                         ) {
-                            Button(
-                                onClick = {
-                                    if (onShowHome != null) {
-                                        onShowHome()
-                                    } else {
-                                        localShowBookmarks = false
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                )
-                            ) {
-                                Text(
-                                    "Home",
-                                    fontSize = 14.sp,
-                                    color = Color.White
-                                )
-                            }
+                            Text("✕", fontSize = 20.sp, color = Color.White)
+                        }
+                        Button(
+                            onClick = { onFolderButtonClick?.invoke() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
+                            ),
+                            enabled = onFolderButtonClick != null
+                        ) {
+                            Text("Folder", fontSize = 14.sp, color = Color.White)
+                        }
+                        Button(
+                            onClick = {
+                                sortMode = (sortMode + 1) % SortMode.values().size
+                                if (SortMode.values()[sortMode] == SortMode.RANDOM) {
+                                    randomSortSeed = storageManager.reshuffleTracks()
+                                }
+                                storageManager.setSortIndex(sortMode)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
+                            )
+                        ) {
+                            Text(
+                                SortMode.values()[sortMode].buttonText,
+                                fontSize = 14.sp,
+                                color = Color.White
+                            )
                         }
                     }
-                } else {
-                    // Home page: three rows of buttons at the top
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Row 1: Remove Folder | Folder | Hidden
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = { onRemoveCurrentFolderClick?.invoke() },
-                                modifier = Modifier
-                                    .size(48.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFF4444).copy(alpha = 0.2f)
-                                ),
-                                enabled = onRemoveCurrentFolderClick != null,
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text("✕", fontSize = 20.sp, color = Color.White)
-                            }
-                            Button(
-                                onClick = { onFolderButtonClick?.invoke() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                ),
-                                enabled = onFolderButtonClick != null
-                            ) {
-                                Text("Folder", fontSize = 14.sp, color = Color.White)
-                            }
-                            Button(
-                                onClick = {
-                                    if (onShowBookmarks != null) {
-                                        onShowBookmarks()
-                                    } else {
-                                        localShowBookmarks = true
-                                    }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                )
-                            ) {
-                                Text("Bookmarks", fontSize = 14.sp, color = Color.White)
-                            }
-                        }
 
-                        // Row 2: Move to Next | Switch | Sort
-                        Row(
+                    // Row 2: Move to Next | Switch
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { onMoveToNextFolderClick?.invoke() },
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .size(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF4CAF50).copy(alpha = 0.3f)
+                            ),
+                            enabled = onMoveToNextFolderClick != null,
+                            contentPadding = PaddingValues(0.dp)
                         ) {
-                            Button(
-                                onClick = { onMoveToNextFolderClick?.invoke() },
-                                modifier = Modifier
-                                    .size(48.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF4CAF50).copy(alpha = 0.3f)
-                                ),
-                                enabled = onMoveToNextFolderClick != null,
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text("→", fontSize = 20.sp, color = Color.White)
-                            }
-                            Button(
-                                onClick = { onSwitchButtonClick?.invoke() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                ),
-                                enabled = onSwitchButtonClick != null
-                            ) {
-                                val label = if (isShowingAllFolders) "All" else folderDisplayName
-                                Text(label, fontSize = 14.sp, color = Color.White)
-                            }
-                            Button(
-                                onClick = {
-                                    sortMode = (sortMode + 1) % SortMode.values().size
-                                    if (SortMode.values()[sortMode] == SortMode.RANDOM) {
-                                        randomSortSeed = storageManager.reshuffleTracks()
-                                    }
-                                    storageManager.setSortIndex(sortMode)
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
-                                )
-                            ) {
-                                Text(
-                                    SortMode.values()[sortMode].buttonText,
-                                    fontSize = 14.sp,
-                                    color = Color.White
-                                )
-                            }
+                            Text("→", fontSize = 20.sp, color = Color.White)
+                        }
+                        Button(
+                            onClick = { onSwitchButtonClick?.invoke() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFFFFF).copy(alpha = 0.2f)
+                            ),
+                            enabled = onSwitchButtonClick != null
+                        ) {
+                            val label = if (isShowingAllFolders) "All" else folderDisplayName
+                            Text(label, fontSize = 14.sp, color = Color.White)
                         }
                     }
                 }
@@ -525,52 +462,54 @@ fun SongListScreen(
                 }
             }
 
-            if (showBookmarks) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+            // Bookmarks section - always displayed below the song list on home page
+            item {
+                val bookmarkedTitles = remember {
+                    storageManager.getBookmarkedTitles()
+                }
+                
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Bookmarks",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White
+                    )
+                    if (bookmarkedTitles.isEmpty()) {
                         Text(
-                            "Bookmarks",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                            "No bookmarks yet",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.7f)
                         )
-                        if (bookmarkedTitles.isEmpty()) {
-                            Text(
-                                "No bookmarks yet",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.7f)
-                            )
-                        } else {
-                            bookmarkedTitles.forEach { title ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                    } else {
+                        bookmarkedTitles.forEach { title ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = {
+                                        storageManager.removeBookmarkedTitle(title)
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFF4444).copy(alpha = 0.2f)
+                                    ),
+                                    contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            storageManager.removeBookmarkedTitle(title)
-                                            bookmarkedTitles = bookmarkedTitles.filterNot { it == title }
-                                        },
-                                        modifier = Modifier.size(40.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFFF4444).copy(alpha = 0.2f)
-                                        ),
-                                        contentPadding = PaddingValues(0.dp)
-                                    ) {
-                                        Text("✕", color = Color.White)
-                                    }
-                                    Text(
-                                        title,
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
+                                    Text("✕", color = Color.White)
                                 }
+                                Text(
+                                    title,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
                             }
                         }
                     }
